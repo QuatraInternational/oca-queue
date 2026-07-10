@@ -98,6 +98,32 @@ class ModelTestQueueJob(models.Model):
     def no_description(self):
         return
 
+    def job_that_fails(self):
+        """Method used by tests: always raises to drive the job to 'failed'."""
+        raise ValueError("boom")
+
+    def _record_completion(self, job):
+        """Completion callback target used by the callback tests.
+
+        Logs the finished job's outcome to ``ir.logging`` so tests can assert
+        the callback ran and saw the right state/result.
+        """
+        self.env["ir.logging"].create(
+            {
+                "name": "test_queue_job_completion",
+                "type": "server",
+                "dbname": self.env.cr.dbname,
+                "level": job.state,
+                "message": (
+                    f"uuid={job.uuid} result={job.result!r} "
+                    f"has_exc={bool(job.exc_info)}"
+                ),
+                "path": "queue_job",
+                "func": "_record_completion",
+                "line": "1",
+            }
+        )
+
     def job_with_retry_pattern(self):
         return
 
