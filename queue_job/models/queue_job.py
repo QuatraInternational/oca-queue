@@ -59,6 +59,7 @@ class QueueJob(models.Model):
         "records",
         "args",
         "kwargs",
+        "callback",
     )
 
     uuid = fields.Char(string="UUID", readonly=True, index=True, required=True)
@@ -88,6 +89,12 @@ class QueueJob(models.Model):
     args = JobSerialized(readonly=True, base_type=tuple)
     kwargs = JobSerialized(readonly=True, base_type=dict)
     func_string = fields.Char(string="Task", readonly=True)
+    callback = fields.Char(
+        readonly=True,
+        help="Name of a method of the target record(s) run when the job "
+        "reaches a terminal state (done or failed). Set via "
+        "with_delay(callback=...).",
+    )
 
     state = fields.Selection(STATES, readonly=True, required=True, index=True)
     priority = fields.Integer(aggregator=False)

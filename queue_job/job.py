@@ -297,6 +297,7 @@ class Job:
             description=stored.name,
             channel=stored.channel,
             identity_key=stored.identity_key,
+            callback=stored.callback,
         )
 
         if stored.date_created:
@@ -364,6 +365,7 @@ class Job:
         description=None,
         channel=None,
         identity_key=None,
+        callback=None,
     ):
         """Create a Job
 
@@ -388,6 +390,9 @@ class Job:
         :param identity_key: A hash to uniquely identify a job, or a function
                              that returns this hash (the function takes the job
                              as argument)
+        :param callback: name of a method of the recordset to run when the job
+                         reaches a terminal state (``done`` or ``failed``). The
+                         method receives this :class:`Job` instance.
         """
         if args is None:
             args = ()
@@ -463,6 +468,7 @@ class Job:
         self._eta = None
         self.eta = eta
         self.channel = channel
+        self.callback = callback
         self.worker_pid = None
 
     def add_depends(self, jobs):
@@ -641,6 +647,7 @@ class Job:
                     "records": self.recordset,
                     "args": self.args,
                     "kwargs": self.kwargs,
+                    "callback": self.callback,
                 }
             )
 
@@ -816,6 +823,7 @@ class Job:
         self.date_done = datetime.now()
         if result is not None:
             self.result = result
+        self._execute_callback()
 
     def set_cancelled(self, result=None):
         self.state = CANCELLED
@@ -828,6 +836,41 @@ class Job:
         for k, v in kw.items():
             if v is not None:
                 setattr(self, k, v)
+        self._execute_callback()
+
+    def _execute_callback(self):
+        """Run the completion callback (if any) on the job's recordset.
+
+        The callback is a method of the recordset, named by ``self.callback``,
+        invoked when the job reaches a terminal state (``done`` or ``failed``).
+        It receives this :class:`Job` instance so it can inspect the outcome
+        (``state``, ``result``, ``exc_info``). Any error raised by the callback
+        is logged and swallowed so it can never break the job runner.
+
+        Fired on every terminal-state setter (no de-duplication flag). If a job
+        passes through ``set_done`` and then ``set_failed`` (an error after
+        completion but before the state is durably committed), the runner's
+        rollback discards the premature "done" side effects while the "failed"
+        ones commit -- so exactly the correct outcome persists. Callbacks must
+        therefore only perform transactional writes (e.g. ``message_post``).
+        """
+        if not self.callback:
+            return
+        method = getattr(self.recordset, self.callback, None)
+        if method is None:
+            _logger.warning(
+                "Job %s: completion callback %r not found on %s",
+                self.uuid,
+                self.callback,
+                self.recordset._name,
+            )
+            return
+        try:
+            method(self)
+        except Exception:
+            _logger.exception(
+                "Job %s: completion callback %r failed", self.uuid, self.callback
+            )
 
     def __repr__(self):
         return "<Job %s, priority:%d>" % (self.uuid, self.priority)

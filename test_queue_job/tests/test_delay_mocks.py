@@ -309,6 +309,7 @@ class TestDelayMocks(common.TransactionCase):
                     "identity_key": identity_exact,
                     "max_retries": 1,
                     "priority": 15,
+                    "callback": None,
                 },
             )
 

@@ -26,6 +26,7 @@ class Base(models.AbstractModel):
         description=None,
         channel=None,
         identity_key=None,
+        callback=None,
     ):
         """Return a ``DelayableRecordset``
 
@@ -59,6 +60,7 @@ class Base(models.AbstractModel):
             description=description,
             channel=channel,
             identity_key=identity_key,
+            callback=callback,
         )
 
     def delayable(
@@ -69,6 +71,7 @@ class Base(models.AbstractModel):
         description=None,
         channel=None,
         identity_key=None,
+        callback=None,
     ):
         """Return a ``Delayable``
 
@@ -129,6 +132,9 @@ class Base(models.AbstractModel):
                              string, either a function that takes the job as
                              argument (see :py:func:`..job.identity_exact`).
                              the new job will not be added.
+        :param callback: name of a method of the recordset to run when the job
+                         reaches a terminal state (``done`` or ``failed``). The
+                         method receives the finished :class:`~..job.Job`.
         :return: instance of a Delayable
         :rtype: :class:`odoo.addons.queue_job.job.Delayable`
         """
@@ -140,6 +146,7 @@ class Base(models.AbstractModel):
             description=description,
             channel=channel,
             identity_key=identity_key,
+            callback=callback,
         )
 
     def _patch_job_auto_delay(self, method_name, context_key=None):
